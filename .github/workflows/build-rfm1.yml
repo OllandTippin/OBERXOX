@@ -21,11 +21,11 @@ jobs:
           repository: Quixotic7/FM1VST
           path: FM1VST
 
-      - name: Initialize required FM1VST submodules & overlay OBERXOX
+      - name: Initialize FM1VST submodules & overlay OBERXOX
         run: |
           cd FM1VST
-          git submodule update --init --recursive cores/ChoralRootFM1 cores/fm1-x0x
-          # Replace submodule contents with OBERXOX while keeping submodule .git pointer intact
+          git submodule update --init --recursive
+          # Replace fm1-x0x contents with OBERXOX while keeping submodule .git pointer intact
           find cores/fm1-x0x -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
           tar --exclude='.git' -cf - -C "$GITHUB_WORKSPACE/x0x-src" . | tar -xf - -C cores/fm1-x0x
 
@@ -44,13 +44,15 @@ jobs:
           PY_BIN="$(which python3)"
           emcmake cmake -S FM1VST -B build-rfm1 \
             -DFM1_BUILD_RFM1=ON \
-            -DFM1_CORES="fm1-x0x" \
             -DCR_PYTHON="$PY_BIN"
-          # List available x0x targets and build only x0x
+          echo "--- Available x0x targets ---"
           cmake --build build-rfm1 --target help | grep -i x0x || true
-          X0X_TARGET=$(cmake --build build-rfm1 --target help | grep -iE 'x0x.*rfm1|rfm1.*x0x|x0x' | head -n 1 | awk -F: '{print $1}' | tr -d ' ')
-          echo "Detected target: $X0X_TARGET"
-          cmake --build build-rfm1 --target "${X0X_TARGET:-all}" -j4
+          X0X_TARGET=$(cmake --build build-rfm1 --target help | grep -iE 'x0x.*rfm1|rfm1.*x0x' | head -n 1 | awk -F: '{print $1}' | tr -d ' ')
+          if [ -z "$X0X_TARGET" ]; then
+            X0X_TARGET=$(cmake --build build-rfm1 --target help | grep -i 'x0x' | head -n 1 | awk -F: '{print $1}' | tr -d ' ')
+          fi
+          echo "Building target: $X0X_TARGET"
+          cmake --build build-rfm1 --target "$X0X_TARGET" -j4
 
       - name: Collect .rfm1 output
         run: |
