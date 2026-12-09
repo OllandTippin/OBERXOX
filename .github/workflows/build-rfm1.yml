@@ -1,4 +1,4 @@
-name: Build Test .rfm1
+name: Inspect OBERXOX & OberVave Layout
 
 on:
   push:
@@ -6,63 +6,31 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-rfm1:
+  inspect-and-build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout forked fm1-x0x
+      - name: Checkout OBERXOX
         uses: actions/checkout@v4
         with:
           path: x0x-src
 
-      - name: Checkout FM1VST (.rfm1 build glue)
+      - name: Checkout FM1VST & OberVave
         uses: actions/checkout@v4
         with:
           repository: Quixotic7/FM1VST
           path: FM1VST
 
-      - name: Initialize FM1VST submodules & overlay OBERXOX
+      - name: Initialize OberVave & ChoralRootFM1
         run: |
           cd FM1VST
-          git submodule update --init --recursive
-          # Replace fm1-x0x contents with OBERXOX while keeping submodule .git pointer intact
-          find cores/fm1-x0x -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
-          tar --exclude='.git' -cf - -C "$GITHUB_WORKSPACE/x0x-src" . | tar -xf - -C cores/fm1-x0x
+          git submodule update --init --recursive cores/ChoralRootFM1 cores/OberVave
 
-      - name: Install Python font & image tools
+      - name: Print OBERXOX & OberVave file structures
         run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install Pillow fonttools
-
-      - name: Setup Emscripten (emcc)
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: latest
-
-      - name: Configure and build ONLY x0x .rfm1
-        run: |
-          PY_BIN="$(which python3)"
-          emcmake cmake -S FM1VST -B build-rfm1 \
-            -DFM1_BUILD_RFM1=ON \
-            -DCR_PYTHON="$PY_BIN"
-          echo "--- Available x0x targets ---"
-          cmake --build build-rfm1 --target help | grep -i x0x || true
-          X0X_TARGET=$(cmake --build build-rfm1 --target help | grep -iE 'x0x.*rfm1|rfm1.*x0x' | head -n 1 | awk -F: '{print $1}' | tr -d ' ')
-          if [ -z "$X0X_TARGET" ]; then
-            X0X_TARGET=$(cmake --build build-rfm1 --target help | grep -i 'x0x' | head -n 1 | awk -F: '{print $1}' | tr -d ' ')
-          fi
-          echo "Building target: $X0X_TARGET"
-          cmake --build build-rfm1 --target "$X0X_TARGET" -j4
-
-      - name: Collect .rfm1 output
-        run: |
-          mkdir -p dist
-          find build-rfm1 -name "*.rfm1" -exec cp -v {} dist/ \;
-          ls -lh dist/
-
-      - name: Upload .rfm1 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-x0x-rfm1
-          path: dist/*.rfm1
-          if-no-files-found: error
+          echo "=== OBERXOX FILES ==="
+          find x0x-src -maxdepth 3 -not -path '*/.*' | sort
+          echo "=== OBERVAVE FILES ==="
+          find FM1VST/cores/OberVave -maxdepth 3 -not -path '*/.*' | sort
+          echo "=== FM1VST X0X GLUE ==="
+          cat FM1VST/core-glue/*/core_x0x*.cmake 2>/dev/null || find FM1VST/core-glue -iname "*x0x*" -exec head -n 100 {} +
