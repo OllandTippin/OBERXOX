@@ -25,10 +25,9 @@ jobs:
         run: |
           cd FM1VST
           git submodule update --init --recursive cores/ChoralRootFM1 cores/fm1-x0x
-          # Copy forked OBERXOX files into cores/fm1-x0x while keeping submodule .git intact
+          # Replace submodule contents with OBERXOX while keeping submodule .git pointer intact
           find cores/fm1-x0x -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
-          cp -a "$GITHUB_WORKSPACE/x0x-src/." cores/fm1-x0x/
-          rm -rf cores/fm1-x0x/.git
+          tar --exclude='.git' -cf - -C "$GITHUB_WORKSPACE/x0x-src" . | tar -xf - -C cores/fm1-x0x
 
       - name: Install Python font & image tools
         run: |
