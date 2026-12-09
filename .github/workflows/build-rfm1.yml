@@ -21,21 +21,23 @@ jobs:
           repository: Quixotic7/FM1VST
           path: FM1VST
 
+      - name: Install Python font & image tools
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install Pillow fonttools
+
       - name: Setup Emscripten (emcc)
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: latest
 
-      - name: Inspect FM1VST RFM1 build instructions
-        run: |
-          cat FM1VST/docs/RFM1.md || true
-          ls -la FM1VST/core-glue/x0x || true
-
       - name: Configure and build x0x .rfm1
         run: |
+          PY_BIN="$(which python3)"
           emcmake cmake -S FM1VST -B build-rfm1 \
             -DFM1_BUILD_RFM1=ON \
-            -DX0X_DIR="$GITHUB_WORKSPACE/x0x-src"
+            -DX0X_DIR="$GITHUB_WORKSPACE/x0x-src" \
+            -DCR_PYTHON="$PY_BIN"
           cmake --build build-rfm1 --target x0x_rfm1 -j4 || cmake --build build-rfm1 -j4
 
       - name: Collect .rfm1 output
