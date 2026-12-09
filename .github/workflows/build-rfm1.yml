@@ -1,0 +1,52 @@
+name: Build Test .rfm1
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-rfm1:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout forked fm1-x0x
+        uses: actions/checkout@v4
+        with:
+          path: x0x-src
+
+      - name: Checkout FM1VST (.rfm1 build glue)
+        uses: actions/checkout@v4
+        with:
+          repository: Quixotic7/FM1VST
+          path: FM1VST
+
+      - name: Setup Emscripten (emcc)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Inspect FM1VST RFM1 build instructions
+        run: |
+          cat FM1VST/docs/RFM1.md || true
+          ls -la FM1VST/core-glue/x0x || true
+
+      - name: Configure and build x0x .rfm1
+        run: |
+          emcmake cmake -S FM1VST -B build-rfm1 \
+            -DFM1_BUILD_RFM1=ON \
+            -DX0X_DIR="$GITHUB_WORKSPACE/x0x-src"
+          cmake --build build-rfm1 --target x0x_rfm1 -j4 || cmake --build build-rfm1 -j4
+
+      - name: Collect .rfm1 output
+        run: |
+          mkdir -p dist
+          find build-rfm1 -name "*.rfm1" -exec cp -v {} dist/ \;
+          ls -lh dist/
+
+      - name: Upload .rfm1 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-x0x-rfm1
+          path: dist/*.rfm1
+          if-no-files-found: error
